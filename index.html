@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
-  <meta name="app-version" content="2.1" />
+  <meta name="app-version" content="2.2" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>METC / MECL 派車行程總覽與甘特圖 Dashboard</title>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -26,6 +26,19 @@
     #ganttPanelV2[open] > summary .v2-close, #ganttToggleV2[aria-expanded="true"] .v2-close { display:inline; }
     #ganttPanelV2[open] .v2-chevron { transform:rotate(180deg); }
     #tripOverviewV2, #ganttPanelV2 { scroll-margin-top:100px; }
+    /* Company identity is independent from trip confirmation status. */
+    .company-badge { display:inline-block; min-width:3.5em; text-align:center; padding:2px 7px; border-radius:5px; font-size:11px; font-weight:700; line-height:1.5; white-space:nowrap; background:var(--company-bg); color:var(--company-fg); border:1px solid var(--company-border); }
+    .company-metc { --company-bg:#dbeafe; --company-fg:#1d4ed8; --company-border:#93c5fd; }
+    .company-mecl { --company-bg:#ede9fe; --company-fg:#6d28d9; --company-border:#c4b5fd; }
+    .company-meho { --company-bg:#ccfbf1; --company-fg:#0f766e; --company-border:#5eead4; }
+    .company-other-0 { --company-bg:#fce7f3; --company-fg:#9d174d; --company-border:#f9a8d4; }
+    .company-other-1 { --company-bg:#e0e7ff; --company-fg:#3730a3; --company-border:#a5b4fc; }
+    .company-other-2 { --company-bg:#fef3c7; --company-fg:#854d0e; --company-border:#fcd34d; }
+    .company-other-3 { --company-bg:#f1f5f9; --company-fg:#334155; --company-border:#cbd5e1; }
+    .company-other-4 { --company-bg:#e0f2fe; --company-fg:#075985; --company-border:#7dd3fc; }
+    #companyFilter { color:var(--company-fg,#334155); border-color:var(--company-border,#cbd5e1); background-color:var(--company-bg,#fff); font-weight:600; }
+    #companyFilter option { color:#1e293b; background:#fff; }
+    .company-cell { box-shadow:inset 3px 0 0 var(--company-border); padding-left:10px; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans">
@@ -35,7 +48,7 @@
       <div class="shrink-0">
         <h1 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2 flex-wrap">
           <span data-i18n="title">🚐 派車行程監控與甘特圖 Dashboard</span>
-          <span class="text-[10px] font-medium text-slate-400">V2.1</span>
+          <span class="text-[10px] font-medium text-slate-400">V2.2</span>
           <span id="dataSourceBadge" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">準備連線...</span>
         </h1>
         <p class="text-xs text-slate-500 hidden sm:block" data-i18n="subtitle">同步 Google Sheet (transportation arrangement) • 自動推算機場/廠區車程區間</p>
@@ -114,9 +127,10 @@
         <div>
           <label class="block text-xs font-medium text-slate-500 mb-1" data-i18n="filterCompany">公司別 (Company)</label>
           <select id="companyFilter" onchange="renderDashboard()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white">
-            <option value="ALL" data-i18n="allCompanies">全部 (METC / MECL)</option>
+            <option value="ALL" data-i18n="allCompanies">全部公司</option>
             <option value="METC">METC</option>
             <option value="MECL">MECL</option>
+            <option value="MEHO">MEHO</option>
           </select>
         </div>
 
@@ -246,7 +260,7 @@
         filterMonthAll: "顯示範圍",
         monthAllText: "整月全部日期總覽",
         filterCompany: "公司別 (Company)",
-        allCompanies: "全部 (METC / MECL)",
+        allCompanies: "全部公司",
         hideCancel: "隱藏已取消 (CANCEL) 行程",
         kpiTripsLabel: "有效派車趟次",
         kpiPaxLabel: "總接送人數 (Pax)",
@@ -311,7 +325,7 @@
         filterMonthAll: "Scope",
         monthAllText: "Full Month Overview",
         filterCompany: "Company",
-        allCompanies: "All (METC / MECL)",
+        allCompanies: "All Companies",
         hideCancel: "Hide Cancelled (CANCEL) Trips",
         kpiTripsLabel: "Active Trips",
         kpiPaxLabel: "Total Passengers (Pax)",
@@ -376,7 +390,7 @@
         filterMonthAll: "ขอบเขต",
         monthAllText: "แสดงทั้งเดือน",
         filterCompany: "บริษัท (Company)",
-        allCompanies: "ทั้งหมด (METC / MECL)",
+        allCompanies: "ทุกบริษัท",
         hideCancel: "ซ่อนรายการที่ยกเลิก (CANCEL)",
         kpiTripsLabel: "จำนวนเที่ยวรถที่ใช้งาน",
         kpiPaxLabel: "จำนวนผู้โดยสารรวม (Pax)",
@@ -796,15 +810,46 @@
 
     // 自動從欄位或專案名稱補抓公司別（若原欄位空白，嘗試從文字推斷 METC / MECL）
     function resolveCompany(r) {
-      const rawComp = (r.company || "").trim();
+      const rawComp = String(r.company ?? "").trim().toUpperCase();
       if (rawComp) return rawComp;
       const combined = `${r.project || ""} ${r.from || ""} ${r.to || ""}`.toUpperCase();
+      if (/\bMEHO\b/i.test(String(r.project || ""))) return "MEHO";
       if (combined.includes("MECL")) return "MECL";
       if (combined.includes("METC") || combined.includes("MEC 1") || combined.includes("MEC1") || combined.includes("METC2")) return "METC";
       return "";
     }
 
+    const BASE_COMPANIES_V22 = ['METC', 'MECL', 'MEHO'];
+    function companyColorClass(code) {
+      if (BASE_COMPANIES_V22.includes(code)) return 'company-' + code.toLowerCase();
+      let hash = 0;
+      for (const ch of code) hash = (Math.imul(31, hash) + ch.codePointAt(0)) >>> 0;
+      return 'company-other-' + (hash % 5);
+    }
+    function escapeCompanyHTML(code) {
+      return code.replace(/[&<>"']/g, ch => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch]));
+    }
+    function companyBadgeHTML(code) {
+      return code ? `<span class="company-badge ${companyColorClass(code)}">${escapeCompanyHTML(code)}</span>` : '';
+    }
+    function refreshCompanyFilter() {
+      const select = document.getElementById('companyFilter');
+      const previous = select.value || 'ALL';
+      const extra = [...new Set(allRecords.map(resolveCompany).filter(code => code && code !== 'ALL' && !BASE_COMPANIES_V22.includes(code)))].sort((a,b) => a.localeCompare(b));
+      const codes = ['ALL', ...BASE_COMPANIES_V22, ...extra];
+      const allLabel = I18N[currentLang].allCompanies;
+      if (select.options.length !== codes.length || codes.some((code,i) => select.options[i].value !== code)) {
+        select.replaceChildren(...codes.map(code => new Option(code === 'ALL' ? allLabel : code, code)));
+        select.value = codes.includes(previous) ? previous : 'ALL';
+      }
+      select.options[0].textContent = allLabel;
+      select.options[0].setAttribute('data-i18n','allCompanies');
+      [...select.classList].filter(c => c.startsWith('company-')).forEach(c => select.classList.remove(c));
+      if (select.value !== 'ALL') select.classList.add(companyColorClass(select.value));
+    }
+
     function renderDashboard() {
+      refreshCompanyFilter();
       const dict = I18N[currentLang];
       const selectedPeriod = document.getElementById("dateFilter").value;
       const selectedCompany = document.getElementById("companyFilter").value;
@@ -818,7 +863,7 @@
           if (wk.key !== selectedPeriod) return false;
         }
         const comp = resolveCompany(r);
-        if (selectedCompany !== "ALL" && comp.toUpperCase() !== selectedCompany) return false;
+        if (selectedCompany !== "ALL" && comp !== selectedCompany) return false;
         if (hideCancel && r.isCancelled) return false;
 
         // 關鍵字模糊比對：乘客姓名、司機姓名、車牌/車輛資訊、航班、專案
@@ -938,7 +983,7 @@
                 <div class="font-semibold text-slate-800 whitespace-pre-line">${rec.name || dict.notFilled}</div>
               </div>
               <div class="flex flex-col items-end gap-1 shrink-0">
-                ${comp ? `<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-bold text-[11px]">${comp}</span>` : ""}
+                ${companyBadgeHTML(comp)}
                 ${proj ? `<span class="text-[11px] text-slate-500 font-medium">${proj}</span>` : ""}
               </div>
             </div>
@@ -1069,8 +1114,8 @@
           <td class="py-2.5 px-3">${r.from} <span class="text-slate-400">→</span> ${r.to}</td>
           <td class="py-2.5 px-3 text-center">${r.pax}</td>
           <td class="py-2.5 px-3 max-w-[180px] truncate" title="${r.driverInfo}">${r.driverInfo || "-"}</td>
-          <td class="py-2.5 px-3 whitespace-nowrap">
-            ${comp ? `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-medium">${comp}</span>` : ""}
+          <td class="py-2.5 px-3 whitespace-nowrap ${comp ? 'company-cell ' + companyColorClass(comp) : ''}">
+            ${companyBadgeHTML(comp)}
             ${proj ? `<span class="text-slate-700 ml-1">${proj}</span>` : (!comp ? `<span class="text-slate-400">-</span>` : "")}
           </td>
           <td class="py-2.5 px-3 whitespace-nowrap">
@@ -1085,7 +1130,7 @@
       `}).join("");
     }
 
-    // METC Dashboard V2.1 — integrated, no external patch needed.
+    // METC Dashboard V2.2 — integrated, dynamic company filter and colors.
     const MONTHS_V2 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const START_MONTH_V2 = 2026 * 12 + 3; // Apr 2026: original earliest sheet
     function initCurrentMonthV2() {
