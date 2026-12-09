@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
-  <meta name="app-version" content="2.3" />
+  <meta name="app-version" content="2.4" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>METC / MECL 派車行程總覽與甘特圖 Dashboard</title>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -77,6 +77,37 @@
     #tripTableWrap tbody tr.trip-today:hover { background:#dbeafe; }
     #tripOverviewV2,#ganttPanelV2 { scroll-margin-top:calc(var(--dashboard-header-height) + 12px); }
     @media (min-width:768px) and (max-width:1050px) { #tripTableWrap td,#tripTableWrap th { padding-left:6px; padding-right:6px; } }
+    /* V2.4: compact controls, today's independent summary and single-line status. */
+    #dashboardControls { gap:12px; padding:12px; align-items:start; }
+    #dashboardFilters { gap:10px; }
+    #dashboardFilters > div:first-child { gap:8px 12px; }
+    #dashboardFilters #monthKpiV24 { gap:8px; }
+    #monthKpiV24 > div { padding:7px 8px; }
+    #calendarV23 { max-width:280px; padding:8px 10px; }
+    @media (min-width:1100px) {
+      #dashboardControls { grid-template-columns:minmax(0,1fr) 270px; align-items:start; }
+      #calendarV23 { justify-self:end; }
+    }
+    .cal-toolbar { margin-bottom:3px; }
+    .cal-nav { width:25px; height:24px; }
+    #todayDateStamp { margin-bottom:3px; }
+    .cal-weekday { padding:1px 0; }
+    .cal-day,.cal-blank { height:21px; }
+    .cal-grid { gap:3px; }
+    .cal-footer { margin-top:5px; gap:4px 7px; }
+    #todaySummaryV24 { border:1px solid #dbe4ef; border-radius:9px; padding:8px 10px; background:#fff; min-width:0; }
+    .today-summary-head { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-bottom:5px; }
+    .today-summary-title { color:#334155; font-size:12px; font-weight:700; }
+    .today-summary-date { color:#64748b; font-size:11px; }
+    .today-summary-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); text-align:center; }
+    .today-summary-metric { padding:1px 5px; min-width:0; }
+    .today-summary-metric + .today-summary-metric { border-left:1px solid #e2e8f0; }
+    .today-summary-metric strong { display:block; font-size:19px; line-height:1.25; font-variant-numeric:tabular-nums; }
+    .today-summary-metric span { color:#64748b; font-size:11px; display:block; }
+    #todaySummaryNoteV24 { color:#64748b; font-size:10px; margin-top:5px; }
+    #tripTableWrap thead th:last-child { white-space:nowrap; text-align:center; padding-left:6px; padding-right:6px; }
+    #tripTableWrap tbody td.status-cell-v24 { white-space:nowrap; text-align:center; padding-left:6px; padding-right:6px; overflow:hidden; }
+    .status-pill-v24 { display:inline-block; max-width:100%; box-sizing:border-box; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; vertical-align:middle; padding:3px 8px; border-radius:999px; font-weight:600; line-height:1.35; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans">
@@ -86,7 +117,7 @@
       <div class="shrink-0">
         <h1 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2 flex-wrap">
           <span data-i18n="title">🚐 派車行程監控與甘特圖 Dashboard</span>
-          <span class="text-[10px] font-medium text-slate-400">V2.3</span>
+          <span class="text-[10px] font-medium text-slate-400">V2.4</span>
           <span id="dataSourceBadge" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">準備連線...</span>
         </h1>
         <p class="text-xs text-slate-500 hidden sm:block" data-i18n="subtitle">同步 Google Sheet (transportation arrangement) • 自動推算機場/廠區車程區間</p>
@@ -181,7 +212,7 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 text-center w-full lg:w-auto">
+      <div id="monthKpiV24" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 text-center w-full lg:w-auto">
         <div class="bg-slate-50 px-3 sm:px-4 py-2 rounded-lg border border-slate-200">
           <div class="text-xs text-slate-500" data-i18n="kpiTripsLabel">有效派車趟次</div>
           <div id="kpiTrips" class="text-lg font-bold text-slate-900">0</div>
@@ -199,6 +230,18 @@
           <div id="kpiCost" class="text-lg font-bold text-emerald-600">0</div>
         </div>
       </div>
+      <section id="todaySummaryV24" aria-labelledby="todaySummaryTitleV24">
+        <div class="today-summary-head">
+          <strong id="todaySummaryTitleV24" class="today-summary-title" data-i18n="todaySummaryV24">今日派車概況</strong>
+          <span id="todaySummaryDateV24" class="today-summary-date"></span>
+        </div>
+        <div class="today-summary-grid">
+          <div class="today-summary-metric"><strong id="todayTripsV24" class="text-blue-600">—</strong><span data-i18n="todayTripsLabelV24">今日趟次</span></div>
+          <div class="today-summary-metric"><strong id="todayPaxV24" class="text-slate-800">—</strong><span data-i18n="todayPaxLabelV24">今日乘客</span></div>
+          <div class="today-summary-metric"><strong id="todayPendingV24" class="text-amber-600">—</strong><span data-i18n="todayPendingLabelV24">今日待確認</span></div>
+        </div>
+        <p id="todaySummaryNoteV24"></p>
+      </section>
       </div>
       <section id="calendarV23" aria-label="Calendar">
         <div class="cal-toolbar">
@@ -243,7 +286,7 @@
         </div>
         <div id="tripTableWrap">
           <table class="w-full text-left border-collapse text-xs">
-            <colgroup><col style="width:11%"><col style="width:6%"><col style="width:14%"><col style="width:11%"><col style="width:23%"><col style="width:5%"><col style="width:15%"><col style="width:10%"><col style="width:5%"></colgroup>
+            <colgroup><col style="width:10%"><col style="width:6%"><col style="width:13%"><col style="width:10%"><col style="width:22%"><col style="width:5%"><col style="width:15%"><col style="width:10%"><col style="width:clamp(108px,9%,148px)"></colgroup>
             <thead class="sticky top-0 z-10 bg-slate-100 text-slate-700 shadow-sm">
               <tr class="border-b border-slate-200">
                 <th class="py-2.5 px-3 bg-slate-100 whitespace-nowrap" data-i18n="thDate">日期</th>
@@ -730,6 +773,7 @@
       }
       lastSyncMeta = { mode: 'loading', sheet: sheetName };
       setBadge('loading', I18N[currentLang].statusLoading);
+      renderTodaySummaryV24();
       if (!forceRefresh) {
         try {
           const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
@@ -765,6 +809,7 @@
         if (!isCurrent()) return;
         lastSyncMeta = { mode: 'error', sheet: sheetName, error: err.message };
         setBadge('error', I18N[currentLang].statusError(`${sheetName}: ${err.message}`));
+        renderTodaySummaryV24();
         // A cache for this same month may remain visible; another month's records never will.
       }
     }
@@ -936,6 +981,7 @@
 
       currentFilteredRecords = filtered;
       renderCalendarV23();
+      renderTodaySummaryV24();
 
       const validTrips = filtered.filter(r => !r.isCancelled);
       document.getElementById("kpiTrips").textContent = validTrips.length;
@@ -1172,14 +1218,7 @@
             ${companyBadgeHTML(comp)}
             ${proj ? `<span class="text-slate-700 ml-1">${proj}</span>` : (!comp ? `<span class="text-slate-400">-</span>` : "")}
           </td>
-          <td class="py-2.5 px-3 whitespace-nowrap">
-            ${r.isCancelled 
-              ? `<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-medium">CANCEL</span>`
-              : (r.check || "").toUpperCase() === "OK"
-                ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium">OK</span>`
-                : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">${r.check || dict.pendingBadge}</span>`
-            }
-          </td>
+          <td class="py-2.5 status-cell-v24">${statusBadgeV24(r,dict)}</td>
         </tr>
       `}).join("");
     }
@@ -1361,6 +1400,34 @@
       function updateDate(){const day=todayKeyV23();if(day!==lastDay){lastDay=day;renderDashboard();}}
       document.addEventListener('visibilitychange',()=>{if(!document.hidden) updateDate();});
       setInterval(updateDate,60000);
+    }
+
+    // V2.4: today's figures follow company/search, not the day/week/month selector.
+    Object.assign(I18N.zh,{todaySummaryV24:'今日派車概況',todayTripsLabelV24:'今日趟次',todayPaxLabelV24:'今日乘客',todayPendingLabelV24:'今日待確認',todayScopeV24:'依公司及搜尋條件統計，不含取消行程',todayOtherMonthV24:'目前為其他月份，點擊月曆「查看今天」取得今日資料',todayLoadingV24:'等待當月資料同步',todayCachedV24:'快取資料 · 依公司及搜尋條件統計，不含取消行程',todayUnavailableV24:'今日資料未能同步，請重新同步'});
+    Object.assign(I18N.en,{todaySummaryV24:'Today’s dispatch overview',todayTripsLabelV24:'Trips today',todayPaxLabelV24:'Passengers today',todayPendingLabelV24:'Pending today',todayScopeV24:'Company and search filters apply; cancelled trips excluded',todayOtherMonthV24:'Another month is selected. Use View today to load today’s data.',todayLoadingV24:'Waiting for current-month data',todayCachedV24:'Cached data · Company/search filters apply; cancelled trips excluded',todayUnavailableV24:'Today’s data could not be synced. Please sync again.'});
+    Object.assign(I18N.th,{todaySummaryV24:'สรุปการจัดรถวันนี้',todayTripsLabelV24:'เที่ยวรถวันนี้',todayPaxLabelV24:'ผู้โดยสารวันนี้',todayPendingLabelV24:'รอยืนยันวันนี้',todayScopeV24:'ตามบริษัทและการค้นหา ไม่รวมรายการที่ยกเลิก',todayOtherMonthV24:'กำลังดูเดือนอื่น กดดูวันนี้เพื่อโหลดข้อมูลวันนี้',todayLoadingV24:'กำลังรอข้อมูลเดือนปัจจุบัน',todayCachedV24:'ข้อมูลแคช · ตามบริษัทและการค้นหา ไม่รวมรายการที่ยกเลิก',todayUnavailableV24:'ซิงค์ข้อมูลวันนี้ไม่สำเร็จ กรุณาซิงค์อีกครั้ง'});
+    function statusBadgeV24(record,dict) {
+      const raw=String(record.check || '').trim();
+      const ok=raw.toUpperCase()==='OK';
+      const label=record.isCancelled?'CANCEL':ok?'OK':raw||dict.pendingBadge;
+      const color=record.isCancelled?'bg-red-100 text-red-700':ok?'bg-emerald-100 text-emerald-700':'bg-amber-100 text-amber-700';
+      const safe=escapeCompanyHTML(label);
+      return `<span class="status-pill-v24 ${color}" title="${safe}">${safe}</span>`;
+    }
+    function renderTodaySummaryV24() {
+      const dict=I18N[currentLang], today=todayKeyV23(), month=selectedMonthV23();
+      const [y,m]=today.split('-').map(Number);
+      const sameMonth=month && month.y===y && month.m===m-1;
+      const meta=lastSyncMeta;
+      const ready=sameMonth && meta && ['synced','cached'].includes(meta.mode) && meta.sheet===document.getElementById('sheetSelect').value;
+      const company=document.getElementById('companyFilter').value;
+      const keyword=document.getElementById('searchInput').value.trim().toLowerCase();
+      const records=ready?allRecords.filter(r=>!r.isCancelled && dateKeyV23(r.date)===today && (company==='ALL'||resolveCompany(r)===company) && (!keyword||[r.name,r.driverName,r.driverInfo,r.flight,r.project].filter(Boolean).join(' ').toLowerCase().includes(keyword))):[];
+      document.getElementById('todaySummaryDateV24').textContent=formatDayV23(today);
+      document.getElementById('todayTripsV24').textContent=ready?records.length:'—';
+      document.getElementById('todayPaxV24').textContent=ready?records.reduce((n,r)=>n+(Number(r.pax)||0),0):'—';
+      document.getElementById('todayPendingV24').textContent=ready?records.filter(r=>String(r.check||'').toUpperCase()!=='OK').length:'—';
+      document.getElementById('todaySummaryNoteV24').textContent=!sameMonth?dict.todayOtherMonthV24:ready?(meta.mode==='cached'?dict.todayCachedV24:dict.todayScopeV24):meta?.mode==='error'?dict.todayUnavailableV24:dict.todayLoadingV24;
     }
 
     initCurrentMonthV2();
